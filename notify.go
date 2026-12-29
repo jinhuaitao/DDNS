@@ -246,12 +246,13 @@ func (b *telegramBot) handleUpdate(ctx context.Context, setting Setting, update 
 	if msg == nil || msg.From == nil || msg.From.IsBot {
 		return
 	}
-	chatID := strconv.FormatInt(msg.Chat.ID, 10)
-	if chatID != strings.TrimSpace(setting.TelegramChatID) {
-		return
-	}
 	cmd, args, ok := parseBotCommand(msg.Text)
 	if !ok {
+		return
+	}
+	chatID := strconv.FormatInt(msg.Chat.ID, 10)
+	if chatID != strings.TrimSpace(setting.TelegramChatID) {
+		logIgnoredTelegramChat(msg.Chat.ID, msg.Chat.Type, cmd)
 		return
 	}
 	reply := telegramReply(ctx, cmd, args)
@@ -262,6 +263,28 @@ func (b *telegramBot) handleUpdate(ctx context.Context, setting Setting, update 
 		return
 	}
 	addLog("INFO", "Telegram 指令 /%s 已回复", cmd)
+}
+
+var ignoredTelegramChats sync.Map // chat_id -> time.Time，同一会话每小时最多提示一次
+
+func logIgnoredTelegramChat(chatID int64, chatType, cmd string) {
+	now := time.Now()
+	if last, ok := ignoredTelegramChats.Load(chatID); ok {
+		if t, ok := last.(time.Time); ok && now.Sub(t) < time.Hour {
+			return
+		}
+	}
+	ignoredTelegramChats.Store(chatID, now)
+	kind := "会话"
+	switch chatType {
+	case "private":
+		kind = "私聊"
+	case "group", "supergroup":
+		kind = "群组"
+	case "channel":
+		kind = "频道"
+	}
+	addLog("WARN", "收到来自未授权%s的指令 /%s（chat_id=%d），已忽略；如需启用请把该 chat_id 填入「系统设置 → Telegram 通知」的 Chat ID", kind, cmd, chatID)
 }
 
 func telegramReply(ctx context.Context, cmd string, args []string) string {

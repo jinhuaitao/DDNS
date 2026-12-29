@@ -69,7 +69,7 @@
           <button class="btn btn-primary" type="submit">{{icon "check"}} 保存配置</button>
         </div>
         <p class="test-result" data-test-result="telegram" role="status"></p>
-        <p class="field-hint">保存并启用后，在已配置的 Chat ID 中向 Bot 发送 <code>/ip</code> 可查询服务器公网 IP，<code>/help</code> 查看全部指令。仅响应已配置的 Chat ID，其他会话会被忽略；Bot 若已设置 Webhook 需先移除，否则无法接收指令。</p>
+        <p class="field-hint">保存并启用后，在已配置的 Chat ID 中向 Bot 发送 <code>/ip</code> 可查询服务器公网 IP，<code>/help</code> 查看全部指令。仅响应与 Chat ID 完全一致的会话；群组使用时请填写群组 ID（<code>-100</code> 开头的负数），并在 BotFather 关闭隐私模式或使用 <code>/ip@Bot名</code>，否则普通 <code>/ip</code> 不会投递给 Bot。未授权会话的指令会记入运行日志便于核对 chat_id；Bot 若已设置 Webhook 需先移除。</p>
       </form>
     </section>
 

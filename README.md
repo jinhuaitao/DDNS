@@ -145,6 +145,10 @@ sudo systemctl start ddns
 说明与约束：
 
 - 支持 `/ip@BotName` 群聊形式；非指令文本、Bot 发出的消息会被忽略。
+- **群组内无响应时的排查**：
+  1. **Chat ID 不匹配**：群组消息的 `chat.id` 是群组 ID（通常为 `-100` 开头的负数），与个人 Chat ID 不同。把「系统设置 → Telegram 通知」的 Chat ID 改为该群组 ID（未授权会话发指令时，运行日志会记录其 `chat_id`，直接复制即可）。
+  2. **Bot 隐私模式**：BotFather 默认开启 Privacy Mode，群组里只有显式点名 Bot 的指令（`/ip@你的Bot名`）才会投递给 Bot。发送 `/ip@你的Bot名` 验证；若希望直接发 `/ip` 也能响应，在 BotFather 执行 `/setprivacy` 选择 Disable，然后**把 Bot 移出群再重新拉入**（或设为群管理员）才会生效。
+  3. **Webhook 冲突**：Bot 若设置过 Webhook，面板轮询会报 409，需先移除 Webhook。
 - 查询结果与面板「自动获取公网 IP」共用同一套数据源（ipify / icanhazip / ip.sb），整体 12 秒超时；失败时回复具体原因摘要。
 - 仅支持轮询接收：若该 Bot 已设置 Webhook，轮询会返回冲突，需先移除 Webhook。
 - 每条指令只回复给触发会话，单条消息不超过 Telegram 4096 字符上限；回复失败会写入运行日志。
