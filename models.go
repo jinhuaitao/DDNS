@@ -39,7 +39,6 @@ type Setting struct {
 	CFToken           string
 	TelegramBotToken  string
 	TelegramChatID    string
-	TelegramOffset    int64
 	SyncMinutes       int    `gorm:"not null;default:5"`
 	SessionSecret     string `gorm:"size:128"`
 	SchemaVersion     int

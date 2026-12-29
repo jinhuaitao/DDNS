@@ -274,21 +274,11 @@ func handleUpdateTelegram(c *gin.Context) {
 		return
 	}
 	token := strings.TrimSpace(c.PostForm("tg_token"))
-	chatIDs, err := parseTelegramChatIDs(c.PostForm("tg_chat_id"))
-	if err != nil {
-		addFlash(c, "error", err.Error())
-		c.Redirect(http.StatusFound, "/settings")
-		return
-	}
-	chatID := strings.Join(chatIDs, ",")
-	fields := map[string]any{
+	chatID := strings.TrimSpace(c.PostForm("tg_chat_id"))
+	if err := updateSetting(setting.ID, map[string]any{
 		"telegram_bot_token": token,
 		"telegram_chat_id":   chatID,
-	}
-	if token != strings.TrimSpace(setting.TelegramBotToken) {
-		fields["telegram_offset"] = 0
-	}
-	if err := updateSetting(setting.ID, fields); err != nil {
+	}); err != nil {
 		addFlash(c, "error", "保存失败: "+err.Error())
 		c.Redirect(http.StatusFound, "/settings")
 		return
@@ -296,7 +286,7 @@ func handleUpdateTelegram(c *gin.Context) {
 	if token == "" || chatID == "" {
 		addFlash(c, "warning", "Telegram 通知未启用：请同时填写 Bot Token 与 Chat ID")
 	} else {
-		addFlash(c, "success", fmt.Sprintf("Telegram 通知配置已保存（%d 个会话）", len(chatIDs)))
+		addFlash(c, "success", "Telegram 通知配置已保存")
 	}
 	c.Redirect(http.StatusFound, "/settings")
 }

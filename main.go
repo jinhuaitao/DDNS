@@ -76,7 +76,6 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go appScheduler.Run(ctx)
-	go runTelegramBot(ctx)
 
 	router := buildRouter(setting.SessionSecret)
 	server := &http.Server{
