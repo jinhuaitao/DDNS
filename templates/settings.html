@@ -44,7 +44,7 @@
     <section class="card settings-card" id="telegram-card">
       <div class="card-head">
         <div class="card-title">
-          <div class="title-with-icon"><span class="section-icon tone-sky">{{icon "send"}}</span><div><h2>Telegram 通知</h2><p>IP 变化时第一时间收到消息</p></div></div>
+          <div class="title-with-icon"><span class="section-icon tone-sky">{{icon "send"}}</span><div><h2>Telegram 通知</h2><p>IP 变化时收到通知，也可用 /ip 主动查询</p></div></div>
         </div>
         {{if .HasTelegram}}<span class="badge badge-success"><span class="badge-dot"></span>已启用</span>{{else}}<span class="badge badge-muted">未配置</span>{{end}}
       </div>
@@ -69,6 +69,7 @@
           <button class="btn btn-primary" type="submit">{{icon "check"}} 保存配置</button>
         </div>
         <p class="test-result" data-test-result="telegram" role="status"></p>
+        <p class="field-hint">保存并启用后，在已配置的 Chat ID 中向 Bot 发送 <code>/ip</code> 可查询服务器公网 IP，<code>/help</code> 查看全部指令。仅响应已配置的 Chat ID，其他会话会被忽略；Bot 若已设置 Webhook 需先移除，否则无法接收指令。</p>
       </form>
     </section>
 

@@ -1,9 +1,13 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"net"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestNormalizeRecordName(t *testing.T) {
@@ -90,6 +94,19 @@ func TestValidateCredentials(t *testing.T) {
 	}
 	if err := validatePassword(strings.Repeat("密", 25)); err == nil {
 		t.Fatal("超过 72 字节的密码应被拒绝")
+	}
+}
+
+func TestValidTelegramChatID(t *testing.T) {
+	for _, ok := range []string{"123456789", "-1001234567890", " 42 "} {
+		if !validTelegramChatID(ok) {
+			t.Fatalf("validTelegramChatID(%q) 应为 true", ok)
+		}
+	}
+	for _, bad := range []string{"", "-", "abc", "12a", "1 2", strings.Repeat("9", 22)} {
+		if validTelegramChatID(bad) {
+			t.Fatalf("validTelegramChatID(%q) 应为 false", bad)
+		}
 	}
 }
 
@@ -235,5 +252,136 @@ func TestLoadConfig(t *testing.T) {
 	t.Setenv("DDNS_COOKIE_SECURE", "sometimes")
 	if _, err := loadConfig(); err == nil {
 		t.Fatal("非法 DDNS_COOKIE_SECURE 应返回错误")
+	}
+}
+
+func TestParseBotCommand(t *testing.T) {
+	cases := []struct {
+		input  string
+		cmd    string
+		args   []string
+		wantOK bool
+	}{
+		{"/ip", "ip", nil, true},
+		{"/ip@DDNSPanelBot a", "ip", []string{"a"}, true},
+		{"  /IP   AAAA  ", "ip", []string{"AAAA"}, true},
+		{"/help", "help", nil, true},
+		{"/start", "start", nil, true},
+		{"hello", "", nil, false},
+		{"", "", nil, false},
+		{"/", "", nil, false},
+		{"/ip-now", "", nil, false},
+		{"ip", "", nil, false},
+		{"/ip a b c d e f", "ip", []string{"a", "b", "c", "d"}, true},
+	}
+	for _, tc := range cases {
+		cmd, args, ok := parseBotCommand(tc.input)
+		if ok != tc.wantOK {
+			t.Fatalf("parseBotCommand(%q) ok = %v, want %v", tc.input, ok, tc.wantOK)
+		}
+		if !ok {
+			continue
+		}
+		if cmd != tc.cmd {
+			t.Fatalf("parseBotCommand(%q) cmd = %q, want %q", tc.input, cmd, tc.cmd)
+		}
+		if len(args) != len(tc.args) {
+			t.Fatalf("parseBotCommand(%q) args = %v, want %v", tc.input, args, tc.args)
+		}
+		for i := range args {
+			if args[i] != tc.args[i] {
+				t.Fatalf("parseBotCommand(%q) args = %v, want %v", tc.input, args, tc.args)
+			}
+		}
+	}
+}
+
+func TestParseIPFamilyArg(t *testing.T) {
+	cases := []struct {
+		args []string
+		want string
+	}{
+		{nil, ""},
+		{[]string{"a"}, "A"},
+		{[]string{"V4"}, "A"},
+		{[]string{"aaaa"}, "AAAA"},
+		{[]string{"IPv6"}, "AAAA"},
+	}
+	for _, tc := range cases {
+		got, err := parseIPFamilyArg(tc.args)
+		if err != nil || got != tc.want {
+			t.Fatalf("parseIPFamilyArg(%v) = %q, %v; want %q", tc.args, got, err, tc.want)
+		}
+	}
+	for _, args := range [][]string{{"mx"}, {"a", "aaaa"}} {
+		if _, err := parseIPFamilyArg(args); err == nil {
+			t.Fatalf("parseIPFamilyArg(%v) 应返回错误", args)
+		}
+	}
+}
+
+func TestBuildIPReplyBothFamilies(t *testing.T) {
+	fetch := func(ctx context.Context, recordType string) (string, error) {
+		if recordType == "A" {
+			return "203.0.113.9", nil
+		}
+		return "2001:db8::9", nil
+	}
+	now := time.Date(2026, 12, 29, 17, 52, 20, 0, time.UTC)
+	out := buildIPReply(context.Background(), "", fetch, "node<1>", now)
+	for _, want := range []string{
+		"公网 IPv4：<code>203.0.113.9</code>",
+		"公网 IPv6：<code>2001:db8::9</code>",
+		"节点：<code>node&lt;1&gt;</code>",
+		"时间：2026-12-29 17:52:20",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("回复缺少 %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestBuildIPReplySingleFamilyAndFailure(t *testing.T) {
+	fetch := func(ctx context.Context, recordType string) (string, error) {
+		if recordType == "A" {
+			return "203.0.113.9", nil
+		}
+		return "", errors.New("无法获取公网 IPv6（ipify: 连接超时）")
+	}
+	onlyV6 := buildIPReply(context.Background(), "AAAA", fetch, "nas", time.Now())
+	if !strings.Contains(onlyV6, "无法获取公网 IPv6") {
+		t.Fatalf("AAAA 失败原因未回显:\n%s", onlyV6)
+	}
+	if strings.Contains(onlyV6, "公网 IPv4") {
+		t.Fatalf("仅查询 AAAA 时不应出现 IPv4 行:\n%s", onlyV6)
+	}
+
+	both := buildIPReply(context.Background(), "", fetch, "nas", time.Now())
+	if !strings.Contains(both, "公网 IPv4：<code>203.0.113.9</code>") {
+		t.Fatalf("IPv4 成功时不应受 IPv6 失败影响:\n%s", both)
+	}
+	if !strings.Contains(both, "服务器可能没有 IPv6 出口") {
+		t.Fatalf("默认查询的 IPv6 失败提示不友好:\n%s", both)
+	}
+}
+
+func TestDescribeTelegramError(t *testing.T) {
+	cases := []struct {
+		err  error
+		want string
+	}{
+		{&telegramAPIError{Code: http.StatusUnauthorized}, "Bot Token 无效"},
+		{&telegramAPIError{Code: http.StatusConflict}, "Webhook"},
+		{&telegramAPIError{Code: http.StatusTooManyRequests, RetryAfter: 7}, "7 秒"},
+		{errors.New("无法连接 Telegram: 连接超时"), "无法连接 Telegram"},
+	}
+	for _, tc := range cases {
+		got := describeTelegramError(tc.err)
+		if !strings.Contains(got, tc.want) {
+			t.Fatalf("describeTelegramError(%v) = %q, 期望包含 %q", tc.err, got, tc.want)
+		}
+	}
+	if got := describeTelegramError(nil); got != "" {
+		t.Fatalf("describeTelegramError(nil) = %q, want empty", got)
 	}
 }

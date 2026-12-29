@@ -275,10 +275,19 @@ func handleUpdateTelegram(c *gin.Context) {
 	}
 	token := strings.TrimSpace(c.PostForm("tg_token"))
 	chatID := strings.TrimSpace(c.PostForm("tg_chat_id"))
-	if err := updateSetting(setting.ID, map[string]any{
+	if chatID != "" && !validTelegramChatID(chatID) {
+		addFlash(c, "error", "Chat ID 格式不正确，应为纯数字（群组为负数）")
+		c.Redirect(http.StatusFound, "/settings")
+		return
+	}
+	fields := map[string]any{
 		"telegram_bot_token": token,
 		"telegram_chat_id":   chatID,
-	}); err != nil {
+	}
+	if token != strings.TrimSpace(setting.TelegramBotToken) {
+		fields["telegram_offset"] = 0
+	}
+	if err := updateSetting(setting.ID, fields); err != nil {
 		addFlash(c, "error", "保存失败: "+err.Error())
 		c.Redirect(http.StatusFound, "/settings")
 		return

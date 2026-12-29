@@ -12,7 +12,7 @@
 | 记录维护 | 自动创建缺失记录、修正 IP 漂移、同步 TTL 与代理开关 |
 | 安全防护 | 同名记录重复检测，避免误改多条解析 |
 | 调度 | 1–1440 分钟可调，支持手动立即同步；新增或修改域名后自动触发 |
-| 通知 | Telegram Bot 推送记录创建与 IP 变更 |
+| 通知 | Telegram Bot 推送记录创建与 IP 变更；支持 `/ip` 指令主动查询服务器公网 IP |
 | 可观测 | 每个域名的状态、最后检查/变更时间、错误原因；变更历史与系统日志 |
 | 备份迁移 | 导出/导入 JSON，兼容旧版备份；恢复时按域名合并，不覆盖无关数据 |
 | 界面 | 响应式桌面/移动布局，明暗主题，无刷新增删改与确认对话框 |
@@ -131,6 +131,25 @@ sudo systemctl start ddns
 
 数据库与导出的备份都包含 Cloudflare Token、Telegram Token 等敏感信息，请限制文件权限并妥善保管备份。
 
+## Telegram 指令
+
+配置 Bot Token 与 Chat ID 并保存后，面板会在后台通过 `getUpdates` 长轮询接收指令，无需公网回调地址。**仅响应与已配置 Chat ID 完全一致的会话**，其他聊天与 Bot 账号的消息一律忽略。
+
+| 指令 | 说明 |
+| --- | --- |
+| `/ip` | 返回服务器公网 IPv4 与 IPv6（两路并发查询，单路失败不影响另一路） |
+| `/ip a`（或 `/ip v4`） | 仅查询公网 IPv4 |
+| `/ip aaaa`（或 `/ip v6`） | 仅查询公网 IPv6 |
+| `/help` | 查看可用指令 |
+
+说明与约束：
+
+- 支持 `/ip@BotName` 群聊形式；非指令文本、Bot 发出的消息会被忽略。
+- 查询结果与面板「自动获取公网 IP」共用同一套数据源（ipify / icanhazip / ip.sb），整体 12 秒超时；失败时回复具体原因摘要。
+- 仅支持轮询接收：若该 Bot 已设置 Webhook，轮询会返回冲突，需先移除 Webhook。
+- 每条指令只回复给触发会话，单条消息不超过 Telegram 4096 字符上限；回复失败会写入运行日志。
+- 更新偏移量保存在数据库中，重启后不会重复回复已处理的消息；更换 Bot Token 会重置偏移量。
+
 ## 备份与恢复
 
 「系统设置 → 数据备份」可导出 JSON（含设置与域名），用于迁移或灾备。
@@ -195,7 +214,7 @@ DDNS_DATA_DIR=./data ./ddns
 | `main.go` | 启动、命令行、路由装配 |
 | `handlers_*.go` | 页面、表单操作、JSON API |
 | `sync.go` / `cloudflare.go` | 同步引擎、Zone 定位与 Cloudflare 调用 |
-| `ip.go` / `notify.go` / `scheduler.go` | IP 获取、Telegram、定时调度 |
+| `ip.go` / `notify.go` / `scheduler.go` | IP 获取、Telegram 通知与指令轮询、定时调度 |
 | `auth.go` / `store.go` / `backup.go` | 会话安全、数据库、备份导入导出 |
 | `templates/` / `static/` | 内嵌模板、样式与脚本 |
 
