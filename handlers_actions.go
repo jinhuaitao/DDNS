@@ -274,12 +274,13 @@ func handleUpdateTelegram(c *gin.Context) {
 		return
 	}
 	token := strings.TrimSpace(c.PostForm("tg_token"))
-	chatID := strings.TrimSpace(c.PostForm("tg_chat_id"))
-	if chatID != "" && !validTelegramChatID(chatID) {
-		addFlash(c, "error", "Chat ID 格式不正确，应为纯数字（群组为负数）")
+	chatIDs, err := parseTelegramChatIDs(c.PostForm("tg_chat_id"))
+	if err != nil {
+		addFlash(c, "error", err.Error())
 		c.Redirect(http.StatusFound, "/settings")
 		return
 	}
+	chatID := strings.Join(chatIDs, ",")
 	fields := map[string]any{
 		"telegram_bot_token": token,
 		"telegram_chat_id":   chatID,
@@ -295,7 +296,7 @@ func handleUpdateTelegram(c *gin.Context) {
 	if token == "" || chatID == "" {
 		addFlash(c, "warning", "Telegram 通知未启用：请同时填写 Bot Token 与 Chat ID")
 	} else {
-		addFlash(c, "success", "Telegram 通知配置已保存")
+		addFlash(c, "success", fmt.Sprintf("Telegram 通知配置已保存（%d 个会话）", len(chatIDs)))
 	}
 	c.Redirect(http.StatusFound, "/settings")
 }

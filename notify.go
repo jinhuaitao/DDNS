@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -87,20 +88,32 @@ func sendTelegram(ctx context.Context, token, chatID, text string) error {
 }
 
 func dispatchNotifications(setting Setting, events []notifyEvent) {
-	if len(events) == 0 || setting.TelegramBotToken == "" || setting.TelegramChatID == "" {
+	chats := telegramChatIDs(setting)
+	if len(events) == 0 || len(chats) == 0 || strings.TrimSpace(setting.TelegramBotToken) == "" {
 		return
 	}
-	token, chatID := setting.TelegramBotToken, setting.TelegramChatID
+	token := setting.TelegramBotToken
 	go func() {
-		for _, event := range events {
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			err := sendTelegram(ctx, token, chatID, event.telegramHTML())
-			cancel()
-			if err != nil {
-				addLog("ERROR", "[%s] Telegram 通知发送失败: %v", event.Domain.RecordName, err)
+		for _, chatID := range chats {
+			for _, event := range events {
+				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+				err := sendTelegram(ctx, token, chatID, event.telegramHTML())
+				cancel()
+				if err != nil {
+					addLog("ERROR", "[%s] Telegram 通知发送到 %s 失败: %v", event.Domain.RecordName, chatID, err)
+				}
 			}
 		}
 	}()
+}
+
+// telegramChatIDs 返回已配置的全部 Chat ID（逗号分隔，非法配置视为未配置）。
+func telegramChatIDs(setting Setting) []string {
+	ids, err := parseTelegramChatIDs(setting.TelegramChatID)
+	if err != nil {
+		return nil
+	}
+	return ids
 }
 
 const (
@@ -251,7 +264,7 @@ func (b *telegramBot) handleUpdate(ctx context.Context, setting Setting, update 
 		return
 	}
 	chatID := strconv.FormatInt(msg.Chat.ID, 10)
-	if chatID != strings.TrimSpace(setting.TelegramChatID) {
+	if !slices.Contains(telegramChatIDs(setting), chatID) {
 		logIgnoredTelegramChat(msg.Chat.ID, msg.Chat.Type, cmd)
 		return
 	}

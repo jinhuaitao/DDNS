@@ -59,8 +59,8 @@
             </div>
           </div>
           <div class="field">
-            <label for="tg-chat">Chat ID</label>
-            <input id="tg-chat" name="tg_chat_id" type="text" value="{{.Setting.TelegramChatID}}" placeholder="例如 123456789" autocomplete="off" spellcheck="false">
+            <label for="tg-chat">Chat ID（可多个）</label>
+            <input id="tg-chat" name="tg_chat_id" type="text" value="{{.Setting.TelegramChatID}}" placeholder="例如 5091290643,-5271592079" autocomplete="off" spellcheck="false">
           </div>
         </div>
         <div class="form-actions">
@@ -69,7 +69,7 @@
           <button class="btn btn-primary" type="submit">{{icon "check"}} 保存配置</button>
         </div>
         <p class="test-result" data-test-result="telegram" role="status"></p>
-        <p class="field-hint">保存并启用后，在已配置的 Chat ID 中向 Bot 发送 <code>/ip</code> 可查询服务器公网 IP，<code>/help</code> 查看全部指令。仅响应与 Chat ID 完全一致的会话；群组使用时请填写群组 ID（<code>-100</code> 开头的负数），并在 BotFather 关闭隐私模式或使用 <code>/ip@Bot名</code>，否则普通 <code>/ip</code> 不会投递给 Bot。未授权会话的指令会记入运行日志便于核对 chat_id；Bot 若已设置 Webhook 需先移除。</p>
+        <p class="field-hint">多个 Chat ID 用英文逗号分隔（如 <code>5091290643,-5271592079</code>，最多 20 个）：通知会发送到全部会话，<code>/ip</code> 等指令也允许这些会话使用。群组填写 <code>-100</code> 开头的群 ID，并在 BotFather 关闭隐私模式或使用 <code>/ip@Bot名</code>，否则普通 <code>/ip</code> 不会投递给 Bot。未授权会话的指令会记入运行日志便于核对 chat_id；Bot 若已设置 Webhook 需先移除。</p>
       </form>
     </section>
 

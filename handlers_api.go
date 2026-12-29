@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -95,10 +96,17 @@ func handleTestTelegram(c *gin.Context) {
 		Token  string `json:"token"`
 		ChatID string `json:"chat_id"`
 	}
-	_ = decodeJSON(c, &req)
+	if err := decodeJSON(c, &req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "请求格式错误"})
+		return
+	}
 	token := strings.TrimSpace(req.Token)
-	chatID := strings.TrimSpace(req.ChatID)
-	if token == "" || chatID == "" {
+	chatIDs, err := parseTelegramChatIDs(req.ChatID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": err.Error()})
+		return
+	}
+	if token == "" || len(chatIDs) == 0 {
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": "请先填写 Bot Token 和 Chat ID"})
 		return
 	}
@@ -107,13 +115,27 @@ func handleTestTelegram(c *gin.Context) {
 		host = "ddns-panel"
 	}
 	text := fmt.Sprintf("🔔 <b>DDNS Panel 测试消息</b>\n\n节点：<code>%s</code>\n时间：%s\n\nTelegram 通知配置正常。", host, time.Now().Format("2006-01-02 15:04:05"))
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	if err := sendTelegram(ctx, token, chatID, text); err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"ok": false, "error": err.Error()})
+	sent := 0
+	var failures []string
+	for _, chatID := range chatIDs {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		err := sendTelegram(ctx, token, chatID, text)
+		cancel()
+		if err != nil {
+			failures = append(failures, chatID+": "+truncateText(err.Error(), 120))
+			continue
+		}
+		sent++
+	}
+	if sent == 0 {
+		c.JSON(http.StatusBadGateway, gin.H{"ok": false, "error": "测试消息发送失败: " + strings.Join(failures, "；")})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"ok": true, "message": "测试消息已发送，请查看 Telegram"})
+	message := fmt.Sprintf("测试消息已发送到 %d 个会话，请查看 Telegram", sent)
+	if len(failures) > 0 {
+		message += "；失败 " + strconv.Itoa(len(failures)) + " 个: " + strings.Join(failures, "；")
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true, "message": message})
 }
 
 func handleHealth(c *gin.Context) {

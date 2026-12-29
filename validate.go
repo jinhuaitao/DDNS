@@ -133,6 +133,39 @@ func validTelegramChatID(raw string) bool {
 	return true
 }
 
+const maxTelegramChatIDs = 20
+
+var telegramChatIDSeparators = strings.NewReplacer(
+	"，", ",", "；", ",", ";", ",",
+	"\n", ",", "\r", ",", "\t", ",", " ", ",",
+)
+
+// parseTelegramChatIDs 解析以逗号、分号或空白分隔的多个 Chat ID，去重并保持原顺序。
+// 空输入返回空切片，不视为错误。
+func parseTelegramChatIDs(raw string) ([]string, error) {
+	normalized := telegramChatIDSeparators.Replace(strings.TrimSpace(raw))
+	seen := make(map[string]bool)
+	out := make([]string, 0, 2)
+	for _, part := range strings.Split(normalized, ",") {
+		id := strings.TrimSpace(part)
+		if id == "" {
+			continue
+		}
+		if !validTelegramChatID(id) {
+			return nil, fmt.Errorf("Chat ID %q 格式不正确，应为纯数字（群组为负数），多个请用逗号分隔", truncateText(id, 32))
+		}
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+		if len(out) > maxTelegramChatIDs {
+			return nil, fmt.Errorf("Chat ID 最多配置 %d 个", maxTelegramChatIDs)
+		}
+	}
+	return out, nil
+}
+
 func safeNext(raw string) string {
 	if raw == "" {
 		return "/"

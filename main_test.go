@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -107,6 +108,33 @@ func TestValidTelegramChatID(t *testing.T) {
 		if validTelegramChatID(bad) {
 			t.Fatalf("validTelegramChatID(%q) 应为 false", bad)
 		}
+	}
+}
+
+func TestParseTelegramChatIDs(t *testing.T) {
+	ids, err := parseTelegramChatIDs("")
+	if err != nil || len(ids) != 0 {
+		t.Fatalf("空输入应返回空列表: %v %v", ids, err)
+	}
+	ids, err = parseTelegramChatIDs("5091290643,-5271592079")
+	if err != nil || len(ids) != 2 || ids[0] != "5091290643" || ids[1] != "-5271592079" {
+		t.Fatalf("解析多个 Chat ID 失败: %v %v", ids, err)
+	}
+	ids, err = parseTelegramChatIDs(" 5091290643 ， -5271592079\n5091290643 ; ")
+	if err != nil || len(ids) != 2 || ids[0] != "5091290643" || ids[1] != "-5271592079" {
+		t.Fatalf("分隔符与去重处理不正确: %v %v", ids, err)
+	}
+	for _, bad := range []string{"abc", "5091290643,abc", "-", "12,34x"} {
+		if _, err := parseTelegramChatIDs(bad); err == nil {
+			t.Fatalf("parseTelegramChatIDs(%q) 应返回错误", bad)
+		}
+	}
+	many := make([]string, 0, maxTelegramChatIDs+1)
+	for i := 1; i <= maxTelegramChatIDs+1; i++ {
+		many = append(many, strconv.Itoa(100000+i))
+	}
+	if _, err := parseTelegramChatIDs(strings.Join(many, ",")); err == nil {
+		t.Fatal("超过数量上限应返回错误")
 	}
 }
 
