@@ -214,7 +214,7 @@ DDNS_DATA_DIR=./data ./ddns
 | `main.go` | 启动、命令行、路由装配 |
 | `handlers_*.go` | 页面、表单操作、JSON API |
 | `sync.go` / `cloudflare.go` | 同步引擎、Zone 定位与 Cloudflare 调用 |
-| `ip.go` / `notify.go` / `telegram.go` / `scheduler.go` | IP 获取、Telegram 通知与指令轮询、定时调度 |
+| `ip.go` / `notify.go` / `scheduler.go` | IP 获取、Telegram 通知与指令轮询、定时调度 |
 | `auth.go` / `store.go` / `backup.go` | 会话安全、数据库、备份导入导出 |
 | `templates/` / `static/` | 内嵌模板、样式与脚本 |
 

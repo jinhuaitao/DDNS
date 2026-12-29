@@ -113,6 +113,26 @@ func validatePassword(pw string) error {
 	return nil
 }
 
+// validTelegramChatID 校验 Telegram Chat ID：纯数字，群组可为负数。
+func validTelegramChatID(raw string) bool {
+	s := strings.TrimSpace(raw)
+	if s == "" || len(s) > 21 {
+		return false
+	}
+	if s[0] == '-' {
+		s = s[1:]
+	}
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 func safeNext(raw string) string {
 	if raw == "" {
 		return "/"
